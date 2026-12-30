@@ -1,0 +1,13 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-all-ingress
+  namespace: default
+  labels:
+    app: devsecops-siem-lab
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  # Deny all ingress traffic by default (zero-trust network model).
+  # Allow specific traffic only via additional NetworkPolicy rules.

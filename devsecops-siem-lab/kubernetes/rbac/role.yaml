@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: app-role
+  namespace: default
+  labels:
+    app: devsecops-siem-lab
+rules:
+  # Least privilege: only read configmaps and secrets needed by the app
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    verbs: ["get", "list", "watch"]
+  # No write, delete, or patch permissions — read-only by design

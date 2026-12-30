@@ -1,0 +1,13 @@
+.git
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.env
+.env.*
+.vscode/
+.idea/
+*.md
+Dockerfile
+.dockerignore
+.github/

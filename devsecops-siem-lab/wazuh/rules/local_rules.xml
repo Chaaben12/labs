@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!-- Wazuh Detection Rules — DevSecOps SIEM Lab -->
+<!-- Synthetic rules only — no real PII, no real IP addresses, no real secrets. -->
+
+<group name="devsecops-siem,">
+
+  <rule id="100001" level="7">
+    <if_sid>5710</if_sid>  <!-- sshd authentication failure -->
+    <match>Failed password</match>
+    <description>Repeated SSH authentication failure — potential brute force</description>
+    <group>authentication_failure,ssh,</group>
+  </rule>
+
+  <rule id="100002" level="10">
+    <if_sid>5710</if_sid>
+    <match>Failed password for root</match>
+    <description>SSH login attempt for root account — should be disabled</description>
+    <group>root_login_attempt,ssh,</group>
+  </rule>
+
+  <rule id="100003" level="5">
+    <if_matched_group>docker,</if_matched_group>
+    <match>container started</match>
+    <description>Docker container started — verify image source</description>
+    <group>container_start,docker,</group>
+  </rule>
+
+  <rule id="100004" level="8">
+    <if_matched_group>docker,</if_matched_group>
+    <match>privileged mode</match>
+    <description>Docker container running in privileged mode — security risk</description>
+    <group>privileged_container,docker,</group>
+  </rule>
+
+  <rule id="100005" level="7">
+    <if_matched_group>kubernetes,</if_matched_group>
+    <match>pod created without non-root user</match>
+    <description>Kubernetes pod running as root — should run as non-root</description>
+    <group>root_pod,kubernetes,</group>
+  </rule>
+
+  <rule id="100006" level="6">
+    <if_matched_group>kubernetes,</if_matched_group>
+    <match>NetworkPolicy missing</match>
+    <description>Namespace without NetworkPolicy — default deny not enforced</description>
+    <group>network_policy,kubernetes,</group>
+  </rule>
+
+  <rule id="100007" level="9">
+    <if_matched_group>kubernetes,</if_matched_group>
+    <match>Secret exposed as environment variable</match>
+    <description>Kubernetes Secret exposed as plain environment variable — potential leak</description>
+    <group>secret_exposure,kubernetes,</group>
+  </rule>
+
+</group>

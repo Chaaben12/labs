@@ -1,0 +1,43 @@
+name: DevSecOps SIEM Lab — Security Scans
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read  # Least privilege: only read repository contents
+
+jobs:
+  trivy-image-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code (full commit SHA)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Required for gitleaks to access full commit history
+
+      - name: Run Trivy image scan
+        uses: aquasecurity/trivy-action@v0.25.0
+        with:
+          image: "python:3.11-slim"
+          scan-type: "image"
+          scan-ref: "python:3.11-slim"
+          severity: "CRITICAL,HIGH"
+          format: "table"
+          exit-code: "1"
+
+  gitleaks-secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code (full commit SHA)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history required for secret detection across commits
+
+      - name: Run Gitleaks secret detection
+        uses: gitleaks/gitleaks-action@v2
+        with:
+          args: "--verbose --report-format json --report-path gitleaks-report.json"
+          # Gitleaks uses GITHUB_TOKEN automatically; contents: read is sufficient

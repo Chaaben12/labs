@@ -1,0 +1,5 @@
+# DevSecOps SIEM Lab — Python dependencies
+# Free, open-source packages only.
+
+# No runtime dependencies required for this lab.
+# This file exists to demonstrate secure dependency management.
