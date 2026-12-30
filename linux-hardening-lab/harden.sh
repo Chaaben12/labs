@@ -37,11 +37,25 @@ if [ -f "$SSH_CONFIG" ]; then
     echo "PermitRootLogin no" >> "$SSH_CONFIG"
   fi
 
-  # Disable password authentication
-  if grep -q "^PasswordAuthentication" "$SSH_CONFIG"; then
-    sed -i 's/^PasswordAuthentication.*/PasswordAuthentication no/' "$SSH_CONFIG"
+  # SECURITY CHECK: Verify SSH public key exists before disabling password auth
+  # This prevents locking out the user if no key-based auth is configured.
+  SSH_KEY_FOUND=false
+  for key_path in /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys; do
+    if [ -f "$key_path" ] && [ -s "$key_path" ]; then
+      SSH_KEY_FOUND=true
+      break
+    fi
+  done
+
+  if [ "$SSH_KEY_FOUND" = false ]; then
+    echo "[WARN] No SSH public key found in authorized_keys. Skipping PasswordAuthentication=no to avoid lockout." >&2
   else
-    echo "PasswordAuthentication no" >> "$SSH_CONFIG"
+    # Disable password authentication (safe: key-based auth is available)
+    if grep -q "^PasswordAuthentication" "$SSH_CONFIG"; then
+      sed -i 's/^PasswordAuthentication.*/PasswordAuthentication no/' "$SSH_CONFIG"
+    else
+      echo "PasswordAuthentication no" >> "$SSH_CONFIG"
+    fi
   fi
 
   # Restart SSH service if available
