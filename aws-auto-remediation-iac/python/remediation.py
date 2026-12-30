@@ -18,11 +18,26 @@ from botocore.exceptions import ClientError
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("auto-remediation")
 
-# --- Configuration ---
-USE_LOCALSTACK = os.getenv("USE_LOCALSTACK", "false").lower() == "true"
-DRY_RUN = os.getenv("DRY_RUN", "true").lower() == "true"
-AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
-LOCALSTACK_ENDPOINT = os.getenv("LOCALSTACK_ENDPOINT", "http://127.0.0.1:4566")
+# --- Configuration (read at call time, not import time, so tests can override) ---
+
+def _get_env(name: str, default: str = "") -> str:
+    return os.getenv(name, default)
+
+
+def is_dry_run() -> bool:
+    return _get_env("DRY_RUN", "true").lower() == "true"
+
+
+def use_localstack() -> bool:
+    return _get_env("USE_LOCALSTACK", "false").lower() == "true"
+
+
+def get_aws_region() -> str:
+    return _get_env("AWS_REGION", "us-east-1")
+
+
+def get_localstack_endpoint() -> str:
+    return _get_env("LOCALSTACK_ENDPOINT", "http://127.0.0.1:4566")
 
 # Least privilege: only describe/revoke on tagged resources
 AUTO_REMEDIATION_TAG_KEY = "AutoRemediationLab"
@@ -34,16 +49,16 @@ FORBIDDEN_CIDR = "0.0.0.0/0"
 
 def get_ec2_client():
     """Return boto3 EC2 client configured for LocalStack or real AWS."""
-    if USE_LOCALSTACK:
+    if use_localstack():
         return boto3.client(
             "ec2",
-            region_name=AWS_REGION,
-            endpoint_url=LOCALSTACK_ENDPOINT,
+            region_name=get_aws_region(),
+            endpoint_url=get_localstack_endpoint(),
             aws_access_key_id="test",
             aws_secret_access_key="test",
             config=Config(retries={"max_attempts": 3, "mode": "standard"}),
         )
-    return boto3.client("ec2", region_name=AWS_REGION)
+    return boto3.client("ec2", region_name=get_aws_region())
 
 
 def find_open_rules(ec2) -> List[Dict[str, Any]]:
@@ -82,7 +97,7 @@ def remediate(ec2, findings: List[Dict[str, Any]]) -> int:
     revoked = 0
     for finding in findings:
         sg_id = finding["GroupId"]
-        if DRY_RUN:
+        if is_dry_run():
             logger.info(
                 "[DRY-RUN] Would revoke %s:%s-%s/%s on %s (%s)",
                 finding["IpProtocol"],
@@ -97,14 +112,10 @@ def remediate(ec2, findings: List[Dict[str, Any]]) -> int:
         try:
             ec2.revoke_security_group_ingress(
                 GroupId=sg_id,
-                IpPermissions=[
-                    {
-                        "IpProtocol": finding["IpProtocol"],
-                        "FromPort": finding["FromPort"],
-                        "ToPort": finding["ToPort"],
-                        "IpRanges": [{"CidrIp": finding["CidrIp"], "Description": finding["Description"]}],
-                    }
-                ],
+                IpProtocol=str(finding["IpProtocol"]),
+                FromPort=int(finding["FromPort"]) if finding["FromPort"] is not None else None,
+                ToPort=int(finding["ToPort"]) if finding["ToPort"] is not None else None,
+                CidrIp=finding["CidrIp"],
             )
             logger.info(
                 "[REMEDIATED] Revoked %s/%s on %s",
@@ -120,8 +131,8 @@ def remediate(ec2, findings: List[Dict[str, Any]]) -> int:
 
 
 def main() -> int:
-    mode = "DRY-RUN" if DRY_RUN else "LIVE"
-    target = "LocalStack" if USE_LOCALSTACK else "real AWS"
+    mode = "DRY-RUN" if is_dry_run() else "LIVE"
+    target = "LocalStack" if use_localstack() else "real AWS"
     logger.info("Auto-remediation started — mode=%s target=%s", mode, target)
 
     ec2 = get_ec2_client()
