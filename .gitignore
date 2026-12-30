@@ -1,0 +1,21 @@
+# Local memory file — NEVER upload to GitHub
+LESSONS_LEARNED.md
+
+# Environment files (never commit real secrets)
+.env
+.env.local
+*.env
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
