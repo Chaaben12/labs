@@ -1,0 +1,28 @@
+# LocalStack — Local AWS emulation for $0 testing
+# Run: docker-compose up -d
+# Then: export AWS_ENDPOINT_URL=http://127.0.0.1:4566
+#       export USE_LOCALSTACK=true
+
+version: "3.8"
+
+services:
+  localstack:
+    container_name: localstack_main
+    image: localstack/localstack:latest
+    ports:
+      - "127.0.0.1:4566:4566"  # LocalStack Gateway
+    environment:
+      - SERVICES=ec2,iam,sts,logs
+      - DEBUG=1
+      - PERSISTENCE=1
+      - DEFAULT_REGION=us-east-1
+    volumes:
+      - "./localstack-init:/etc/localstack/init/ready.d"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  localstack-data:
