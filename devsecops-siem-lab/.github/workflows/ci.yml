@@ -13,17 +13,27 @@ jobs:
   trivy-image-scan:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code (full commit SHA)
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # Required for gitleaks to access full commit history
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build hardened image
+        run: docker build -t devsecops-siem-lab:ci devsecops-siem-lab
 
       - name: Run Trivy image scan
-        uses: aquasecurity/trivy-action@v0.25.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image: "python:3.11-slim"
+          image-ref: "devsecops-siem-lab:ci"
           scan-type: "image"
-          scan-ref: "python:3.11-slim"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          format: "table"
+          exit-code: "1"
+
+      - name: Run Trivy config scan (Dockerfile and Kubernetes)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "config"
+          scan-ref: "devsecops-siem-lab"
           severity: "CRITICAL,HIGH"
           format: "table"
           exit-code: "1"
@@ -31,13 +41,12 @@ jobs:
   gitleaks-secret-scan:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code (full commit SHA)
-        uses: actions/checkout@v4
+      - name: Checkout code with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0  # Full history required for secret detection across commits
+          fetch-depth: 0
 
       - name: Run Gitleaks secret detection
-        uses: gitleaks/gitleaks-action@v2
-        with:
-          args: "--verbose --report-format json --report-path gitleaks-report.json"
-          # Gitleaks uses GITHUB_TOKEN automatically; contents: read is sufficient
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

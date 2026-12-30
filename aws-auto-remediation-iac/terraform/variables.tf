@@ -31,6 +31,12 @@ variable "allowed_cidr_blocks" {
   default     = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
 }
 
+variable "egress_cidr_blocks" {
+  description = "Allowed CIDR blocks for HTTPS egress (restricted by default; prefer VPC Endpoints for AWS APIs)"
+  type        = list(string)
+  default     = ["10.0.0.0/16"]
+}
+
 # IAM Least Privilege
 variable "remediation_role_name" {
   description = "Name of the IAM role for auto-remediation Lambda"

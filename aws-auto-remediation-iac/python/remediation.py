@@ -145,7 +145,7 @@ def main() -> int:
     logger.warning("Found %d open 0.0.0.0/0 rule(s).", len(findings))
     revoked = remediate(ec2, findings)
 
-    if DRY_RUN:
+    if is_dry_run():
         logger.info("Dry-run complete. %d rule(s) would be revoked (no changes made).", revoked)
     else:
         logger.info("Remediation complete. %d rule(s) revoked.", revoked)

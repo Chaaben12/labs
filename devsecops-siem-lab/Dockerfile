@@ -1,46 +1,41 @@
 # DevSecOps SIEM Lab — Hardened Dockerfile (non-root user)
-# Based on Python slim image with security best practices.
+# Digest verified via `docker pull python:3.11-slim` (2026-12-31).
 # Build: docker build -t devsecops-siem-lab .
-# Run:   docker run --rm -u appuser devsecops-siem-lab
+# Run:   docker run --rm -p 8080:8080 devsecops-siem-lab
 
-FROM python:3.11-slim@sha256:8f2a3a5d1f6c7e9b4a2c1d3e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4
+FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
 
-# Security: avoid running as root
-RUN groupadd -r appuser && useradd -r -g appuser -s /sbin/nologin -c "App user" appuser
+# Security: upgrade bundled Python packaging tools to patch known CVEs,
+# and create a dedicated non-root user with a home directory for pip --user
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
+    && groupadd -r appuser \
+    && useradd -r -m -g appuser -s /usr/sbin/nologin -c "App user" appuser \
+    && mkdir -p /app \
+    && chown appuser:appuser /app
 
-# Install only essential packages, no cache
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    curl \
-    gnupg \
-    && rm -rf /var/lib/apt/lists/*
-
-# Set working directory
 WORKDIR /app
 
-# Copy requirements first (layer caching)
-COPY requirements.txt .
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/home/appuser/.local/bin:${PATH}"
 
-# Install Python dependencies as non-root
+# Copy dependency list and install as non-root user
+COPY --chown=appuser:appuser requirements.txt .
+USER appuser
 RUN pip install --no-cache-dir --user -r requirements.txt
 
-# Copy application code
-COPY --chown=appuser:appuser . .
+# Copy only the runtime application file
+COPY --chown=appuser:appuser app.py .
 
-# Switch to non-root user
-USER appuser
+# Health check using Python stdlib (no curl needed)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8080/health || exit 1
-
-# Expose application port
 EXPOSE 8080
 
-# Default command
 CMD ["python", "app.py"]
 
-# Security labels
+# Security metadata labels
 LABEL org.opencontainers.image.title="devsecops-siem-lab"
 LABEL org.opencontainers.image.description="DevSecOps SIEM lab container — hardened, non-root"
 LABEL org.opencontainers.image.vendor="synthetic-lab"

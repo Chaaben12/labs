@@ -1,10 +1,21 @@
 # Local memory file — NEVER upload to GitHub
 LESSONS_LEARNED.md
 
+# Local CLI / Apps Script config
+.clasp.json
+
 # Environment files (never commit real secrets)
 .env
 .env.local
 *.env
+
+# Terraform local cache and state
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Local backups
+backups/
 
 # OS files
 .DS_Store

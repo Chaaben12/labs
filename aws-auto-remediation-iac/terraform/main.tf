@@ -13,24 +13,17 @@ terraform {
 }
 
 provider "aws" {
-  region  = var.aws_region
-  skip_credentials_check = var.use_localstack
-  skip_metadata_api_check = var.use_localstack
-  skip_requesting_account_id = var.use_localstack
+  region                      = var.aws_region
+  skip_credentials_validation = var.use_localstack
+  skip_metadata_api_check     = var.use_localstack
+  skip_requesting_account_id  = var.use_localstack
+  access_key                  = var.use_localstack ? "test" : null
+  secret_key                  = var.use_localstack ? "test" : null
 
   # LocalStack endpoint (only used when use_localstack = true)
-  endpoints = var.use_localstack ? {
-    ec2       = var.localstack_endpoint
-    iam       = var.localstack_endpoint
-    sts       = var.localstack_endpoint
-  } : {}
-}
-
-# Import sub-modules
-module "iam" {
-  source = "./iam.tf"
-}
-
-module "security_groups" {
-  source = "./security-groups.tf"
+  endpoints {
+    ec2 = var.use_localstack ? var.localstack_endpoint : null
+    iam = var.use_localstack ? var.localstack_endpoint : null
+    sts = var.use_localstack ? var.localstack_endpoint : null
+  }
 }

@@ -5,7 +5,7 @@
 resource "aws_security_group" "web_sg" {
   name        = "${var.project_name}-web-sg"
   description = "Web tier security group — least privilege, no 0.0.0.0/0 ingress"
-  vpc_id      = aws_default_vpc.default.id
+  vpc_id      = data.aws_vpc.default.id
 
   # Ingress: only from allowed CIDR blocks (private ranges)
   dynamic "ingress" {
@@ -19,13 +19,13 @@ resource "aws_security_group" "web_sg" {
     }
   }
 
-  # Egress: allow outbound HTTPS only (least privilege)
+  # Egress: restricted to configured private CIDR (use VPC Endpoints for AWS API traffic)
   egress {
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-    description = "HTTPS outbound"
+    cidr_blocks = var.egress_cidr_blocks
+    description = "HTTPS outbound to restricted CIDR"
   }
 
   tags = {
@@ -37,7 +37,7 @@ resource "aws_security_group" "web_sg" {
 resource "aws_security_group" "db_sg" {
   name        = "${var.project_name}-db-sg"
   description = "Database tier security group — least privilege, no 0.0.0.0/0 ingress"
-  vpc_id      = aws_default_vpc.default.id
+  vpc_id      = data.aws_vpc.default.id
 
   # Ingress: only from web security group (not from 0.0.0.0/0)
   ingress {
@@ -55,4 +55,6 @@ resource "aws_security_group" "db_sg" {
 }
 
 # Default VPC reference (read-only, not created)
-data "aws_default_vpc" "default" {}
+data "aws_vpc" "default" {
+  default = true
+}
