@@ -6,8 +6,13 @@ metadata:
   labels:
     app: devsecops-siem-lab
 rules:
-  # Least privilege: only read configmaps and secrets needed by the app
+  # Least privilege: read-only, no list/watch on secrets
   - apiGroups: [""]
-    resources: ["configmaps", "secrets"]
-    verbs: ["get", "list", "watch"]
-  # No write, delete, or patch permissions — read-only by design
+    resources: ["configmaps"]
+    verbs: ["get"]
+  # Only the single example secret this app may need, and only get (no list/watch)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["app-secret-example"]
+    verbs: ["get"]
+  # No write, delete, patch, list, or watch permissions

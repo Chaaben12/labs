@@ -5,9 +5,13 @@
 
 FROM python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
 
-# Security: upgrade bundled Python packaging tools to patch known CVEs,
-# and create a dedicated non-root user with a home directory for pip --user
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
+# Security: pin exact Python packaging tool versions (reproducible builds;
+# these are the versions resolved for python:3.11-slim digest above) to patch
+# known CVEs, and create a dedicated non-root user with a home for pip --user
+RUN pip install --no-cache-dir \
+        pip==26.3.1 \
+        setuptools==84.2.1 \
+        wheel==0.48.0 \
     && groupadd -r appuser \
     && useradd -r -m -g appuser -s /usr/sbin/nologin -c "App user" appuser \
     && mkdir -p /app \

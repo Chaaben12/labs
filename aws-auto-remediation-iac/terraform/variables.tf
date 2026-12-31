@@ -39,7 +39,7 @@ variable "egress_cidr_blocks" {
 
 # IAM Least Privilege
 variable "remediation_role_name" {
-  description = "Name of the IAM role for auto-remediation Lambda"
+  description = "Name of the IAM role for the auto-remediation Lambda"
   type        = string
   default     = "AutoRemediationLabRole"
 }

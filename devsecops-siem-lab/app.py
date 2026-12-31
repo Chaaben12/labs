@@ -10,6 +10,13 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 
 class HealthHandler(BaseHTTPRequestHandler):
+    server_version = "devsecops-siem-lab"
+    sys_version = ""
+
+    def version_string(self):
+        # Do not disclose the Python runtime version in the Server header.
+        return self.server_version
+
     def do_GET(self):
         if self.path == "/health":
             body = json.dumps({"status": "ok"}).encode("utf-8")
@@ -21,11 +28,13 @@ class HealthHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
+        body = b'{"status":"not_found"}'
         self.send_response(404)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
-        self.wfile.write(b'{"status":"not_found"}')
+        self.wfile.write(body)
 
     def log_message(self, format, *args):
         # Minimal log without IP addresses or headers.

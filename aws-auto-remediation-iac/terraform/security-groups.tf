@@ -29,7 +29,7 @@ resource "aws_security_group" "web_sg" {
   }
 
   tags = {
-    Name        = "${var.project_name}-web-sg"
+    Name               = "${var.project_name}-web-sg"
     AutoRemediationLab = "true"
   }
 }
@@ -48,8 +48,19 @@ resource "aws_security_group" "db_sg" {
     description     = "PostgreSQL from web tier only"
   }
 
+  # Egress: explicit and restricted (an omitted egress block would create
+  # a default allow-all 0.0.0.0/0 egress rule). Security groups are stateful,
+  # so database replies need no inbound-initiated outbound rule.
+  egress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = var.egress_cidr_blocks
+    description = "HTTPS outbound to restricted private CIDR only"
+  }
+
   tags = {
-    Name        = "${var.project_name}-db-sg"
+    Name               = "${var.project_name}-db-sg"
     AutoRemediationLab = "true"
   }
 }

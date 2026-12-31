@@ -43,8 +43,9 @@ def get_localstack_endpoint() -> str:
 AUTO_REMEDIATION_TAG_KEY = "AutoRemediationLab"
 AUTO_REMEDIATION_TAG_VALUE = "true"
 
-# Forbidden CIDR: open to the internet
+# Forbidden CIDRs: open to the internet (IPv4 and IPv6)
 FORBIDDEN_CIDR = "0.0.0.0/0"
+FORBIDDEN_CIDR_IPV6 = "::/0"
 
 
 def get_ec2_client():
@@ -84,7 +85,20 @@ def find_open_rules(ec2) -> List[Dict[str, Any]]:
                             "FromPort": perm.get("FromPort"),
                             "ToPort": perm.get("ToPort"),
                             "CidrIp": ip_range["CidrIp"],
+                            "CidrIpv6": None,
                             "Description": ip_range.get("Description", ""),
+                        })
+                for ipv6_range in perm.get("Ipv6Ranges", []):
+                    if ipv6_range.get("CidrIpv6") == FORBIDDEN_CIDR_IPV6:
+                        findings.append({
+                            "GroupId": sg_id,
+                            "GroupName": sg.get("GroupName", ""),
+                            "IpProtocol": perm.get("IpProtocol"),
+                            "FromPort": perm.get("FromPort"),
+                            "ToPort": perm.get("ToPort"),
+                            "CidrIp": None,
+                            "CidrIpv6": ipv6_range["CidrIpv6"],
+                            "Description": ipv6_range.get("Description", ""),
                         })
     return findings
 
@@ -97,29 +111,47 @@ def remediate(ec2, findings: List[Dict[str, Any]]) -> int:
     revoked = 0
     for finding in findings:
         sg_id = finding["GroupId"]
+        cidr = finding.get("CidrIp") or finding.get("CidrIpv6")
         if is_dry_run():
             logger.info(
                 "[DRY-RUN] Would revoke %s:%s-%s/%s on %s (%s)",
                 finding["IpProtocol"],
                 finding["FromPort"],
                 finding["ToPort"],
-                finding["CidrIp"],
+                cidr,
                 sg_id,
                 finding["GroupName"],
             )
             continue
 
         try:
+            from_port = int(finding["FromPort"]) if finding["FromPort"] is not None else None
+            to_port = int(finding["ToPort"]) if finding["ToPort"] is not None else None
+            ip_permission = {"IpProtocol": str(finding["IpProtocol"])}
+            if from_port is not None:
+                ip_permission["FromPort"] = from_port
+            if to_port is not None:
+                ip_permission["ToPort"] = to_port
+            description = finding.get("Description") or ""
+            if finding.get("CidrIpv6"):
+                ipv6_range = {"CidrIpv6": finding["CidrIpv6"]}
+                if description:
+                    ipv6_range["Description"] = description
+                ip_permission["Ipv6Ranges"] = [ipv6_range]
+            else:
+                ipv4_range = {"CidrIp": finding["CidrIp"]}
+                if description:
+                    ipv4_range["Description"] = description
+                ip_permission["IpRanges"] = [ipv4_range]
+            # IpPermissions form works for both IPv4 and IPv6 and matches the
+            # rule description too (required by LocalStack 3.8 rule matching).
             ec2.revoke_security_group_ingress(
                 GroupId=sg_id,
-                IpProtocol=str(finding["IpProtocol"]),
-                FromPort=int(finding["FromPort"]) if finding["FromPort"] is not None else None,
-                ToPort=int(finding["ToPort"]) if finding["ToPort"] is not None else None,
-                CidrIp=finding["CidrIp"],
+                IpPermissions=[ip_permission],
             )
             logger.info(
-                "[REMEDIATED] Revoked %s/%s on %s",
-                finding["CidrIp"],
+                "[REMEDIATED] Revoked %s on %s (%s)",
+                cidr,
                 sg_id,
                 finding["GroupName"],
             )
@@ -142,11 +174,11 @@ def main() -> int:
         logger.info("No open 0.0.0.0/0 rules found. Nothing to remediate.")
         return 0
 
-    logger.warning("Found %d open 0.0.0.0/0 rule(s).", len(findings))
+    logger.warning("Found %d open 0.0.0.0/0 or ::/0 rule(s).", len(findings))
     revoked = remediate(ec2, findings)
 
     if is_dry_run():
-        logger.info("Dry-run complete. %d rule(s) would be revoked (no changes made).", revoked)
+        logger.info("Dry-run complete. %d rule(s) would be revoked (no changes made).", len(findings))
     else:
         logger.info("Remediation complete. %d rule(s) revoked.", revoked)
 
